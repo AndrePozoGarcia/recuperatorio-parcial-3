@@ -1,122 +1,111 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from "react";
+import PeliculaCard from "./PeliculaCard";
+
+const API_KEY = import.meta.env.VITE_TMDB_API_KEY;
+const BASE_URL = "https://api.themoviedb.org/3";
+const IMG_BASE_URL = "https://image.tmdb.org/t/p/w500";
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [series, setSeries] = useState([]);
+  const [busqueda, setBusqueda] = useState("");
+  const [busquedaDebounced, setBusquedaDebounced] = useState("");
+  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setBusquedaDebounced(busqueda.trim());
+      setPage(1);
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [busqueda]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const obtenerSeries = async () => {
+      setLoading(true);
+      setError(null);
+
+      try {
+        const query = encodeURIComponent(busquedaDebounced);
+        const endpoint = busquedaDebounced
+          ? `${BASE_URL}/search/tv?api_key=${API_KEY}&language=es-ES&query=${query}&page=${page}`
+          : `${BASE_URL}/tv/top_rated?api_key=${API_KEY}&language=es-ES&page=${page}`;
+
+        const response = await fetch(endpoint, { signal: controller.signal });
+
+        if (!response.ok) {
+          throw new Error("No se pudieron cargar las series desde TMDB.");
+        }
+
+        const data = await response.json();
+        setSeries(Array.isArray(data.results) ? data.results : []);
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          setError(err.message || "Ocurrió un error al consultar la API.");
+          setSeries([]);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    obtenerSeries();
+
+    return () => controller.abort();
+  }, [busquedaDebounced, page]);
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
+    <main>
+      <h1>Series de TV Mejor Calificadas</h1>
+
+      <div>
+        <input
+          type="text"
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+          placeholder="Buscar serie por título..."
+          aria-label="Buscar serie por título"
+        />
+      </div>
+
+      {loading && <p>Cargando series...</p>}
+
+      {!loading && error && <p role="alert">{error}</p>}
+
+      {!loading && !error && series.length === 0 && (
+        <p>No se encontraron series para mostrar.</p>
+      )}
+
+      {!loading && !error && series.length > 0 && (
         <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+          {series.map((serie) => {
+            const fechaEstreno = serie.first_air_date || "";
+            const año = fechaEstreno ? fechaEstreno.slice(0, 4) : "N/A";
+            const imagen = serie.poster_path
+              ? `${IMG_BASE_URL}${serie.poster_path}`
+              : "";
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+            return (
+              <PeliculaCard
+                key={serie.id}
+                id={serie.id}
+                titulo={serie.name}
+                año={año}
+                calificacion={serie.vote_average}
+                imagen={imagen}
+              />
+            );
+          })}
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      )}
+    </main>
+  );
 }
 
-export default App
+export default App;
